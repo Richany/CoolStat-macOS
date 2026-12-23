@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>FanBarCompatibilityServiceURL</key>
+    <string>https://report.getfanbar.com</string>
+    <key>CFBundleDisplayName</key><string>CoolStat</string>
+    <key>CFBundleExecutable</key><string>FanBar</string>
+    <key>CFBundleIdentifier</key><string>local.ric.coolstat.app</string>
+    <key>CFBundleIconFile</key><string>CoolStat.icns</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleName</key><string>CoolStat</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.15.0</string>
+    <key>CFBundleVersion</key><string>47</string>
+    <key>LSMinimumSystemVersion</key><string>11.0</string>
+    <key>LSUIElement</key><true/>
+    <!-- Upstream Sparkle updates are disabled in this personal fork. -->
+    <key>SUEnableAutomaticChecks</key><false/>
+    <key>SUScheduledCheckInterval</key><integer>86400</integer>
+    <key>SUAutomaticallyUpdate</key><false/>
+</dict>
+</plist>
