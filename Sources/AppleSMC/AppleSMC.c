@@ -364,6 +364,32 @@ int fanbar_embedded_nvme_temperature(double *temperature) {
 #endif
 }
 
+static kern_return_t nvme_smart_temperature(io_service_t service, uint16_t *kelvin) {
+    IOCFPlugInInterface **plugin = NULL;
+    SInt32 score = 0;
+    kern_return_t result = IOCreatePlugInInterfaceForService(
+        service, kIONVMeSMARTUserClientTypeID, kIOCFPlugInInterfaceID, &plugin, &score
+    );
+    if (result != KERN_SUCCESS) return result;
+    if (plugin == NULL) return KERN_FAILURE;
+
+    IONVMeSMARTInterface **interface = NULL;
+    HRESULT query_result = (*plugin)->QueryInterface(
+        plugin, CFUUIDGetUUIDBytes(kIONVMeSMARTInterfaceID), (LPVOID *)&interface
+    );
+    result = KERN_FAILURE;
+    if (query_result == S_OK && interface != NULL) {
+        NVMeSMARTData smart = {0};
+        result = (*interface)->SMARTReadData(interface, &smart);
+        if (result == KERN_SUCCESS) *kelvin = smart.TEMPERATURE;
+        (*interface)->Release(interface);
+    }
+    // Stop the exclusive SMART client before releasing the plug-in. Release
+    // alone can leave the controller busy until this process exits.
+    IODestroyPlugInInterface(plugin);
+    return result;
+}
+
 int fanbar_nvme_temperature(double *temperature) {
     if (temperature == NULL) return KERN_INVALID_ARGUMENT;
 
@@ -393,39 +419,16 @@ int fanbar_nvme_temperature(double *temperature) {
     // External NVMe devices can coexist with the internal disk. Try every
     // SMART-capable service and keep the first valid temperature.
     while ((service = IOIteratorNext(iterator)) != IO_OBJECT_NULL) {
-        IOCFPlugInInterface **plugin = NULL;
-        SInt32 score = 0;
-        result = IOCreatePlugInInterfaceForService(
-            service,
-            kIONVMeSMARTUserClientTypeID,
-            kIOCFPlugInInterfaceID,
-            &plugin,
-            &score
-        );
-        if (result == KERN_SUCCESS && plugin != NULL) {
-            IONVMeSMARTInterface **interface = NULL;
-            HRESULT query_result = (*plugin)->QueryInterface(
-                (void *)plugin,
-                CFUUIDGetUUIDBytes(kIONVMeSMARTInterfaceID),
-                (LPVOID *)&interface
-            );
-            if (query_result == S_OK && interface != NULL) {
-                NVMeSMARTData smart = {0};
-                result = (*interface)->SMARTReadData(interface, &smart);
-                if (result == KERN_SUCCESS) {
-                    double celsius = (double)smart.TEMPERATURE - 273.15;
-                    if (celsius >= 10.0 && celsius <= 120.0) {
-                        *temperature = celsius;
-                        result = KERN_SUCCESS;
-                    } else {
-                        result = KERN_FAILURE;
-                    }
-                }
-                (*interface)->Release(interface);
+        uint16_t kelvin = 0;
+        result = nvme_smart_temperature(service, &kelvin);
+        if (result == KERN_SUCCESS) {
+            double celsius = (double)kelvin - 273.15;
+            if (celsius >= 10.0 && celsius <= 120.0) {
+                *temperature = celsius;
+                result = KERN_SUCCESS;
             } else {
                 result = KERN_FAILURE;
             }
-            (*plugin)->Release(plugin);
         }
         IOObjectRelease(service);
         if (result == KERN_SUCCESS) break;
